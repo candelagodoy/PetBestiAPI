@@ -1,0 +1,31 @@
+using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
+
+namespace PetBestiAPI
+{
+    [Table("usuarios")]
+    public class Usuario
+    {
+        [Key]
+        public int? IdUsuario { get; set; }
+
+        [MaxLength(50)]
+        public string? Nombre { get; set; }
+        [MaxLength(50)]
+        public string? Apellido { get; set; }
+        [MaxLength(100)]
+        public string? Direccion { get; set; }
+        [MaxLength(100)]
+        public string? Telefono { get; set; }
+        [MaxLength(100)]
+        public string? Email { get; set; }
+        [MaxLength(100)]
+        public string? Clave { get; set; }
+        public Boolean? Estado { get; set; }
+        public DateTime? FechaRegistro { get; set; }
+
+        [ForeignKey("IdRol")]
+        public int? IdRol { get; set; }
+
+    }
+}
