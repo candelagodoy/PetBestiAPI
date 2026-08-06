@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 
-namespace PetBestiAPI
+namespace PetBestiAPI.Models
 {
     [Table("Estados")]
     public class Estado
