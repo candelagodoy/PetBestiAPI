@@ -7,7 +7,7 @@ namespace PetBestiAPI.Models
     public class Rol
     {
         [Key]
-        public int? IdRol { get; set; }
+        public int IdRol { get; set; }
 
         [MaxLength(50)]
         public string? TipoRol { get; set; }

@@ -7,7 +7,7 @@ namespace PetBestiAPI.Models
     public class Mascota
     {
         [Key]
-        public int? IdMascota { get; set; }
+        public int IdMascota { get; set; }
 
         [MaxLength(50)]
         public string? Nombre { get; set; }

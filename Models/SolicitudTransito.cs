@@ -7,7 +7,8 @@ namespace PetBestiAPI.Models
     public class SolicitudTransito
     {
         [Key]
-        public int? IdTransito { get; set; }
+
+        public int IdTransito { get; set; }
 
         [ForeignKey("IdUsuario")]
         public int? IdUsuario { get; set; }
