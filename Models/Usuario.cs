@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace PetBestiAPI.Models
 {
-    [Table("usuarios")]
+    [Table("usuario")]
     public class Usuario
     {
         [Key]
@@ -24,8 +24,8 @@ namespace PetBestiAPI.Models
         public Boolean? Estado { get; set; }
         public DateTime? FechaRegistro { get; set; }
 
-        [ForeignKey("IdRol")]
         public int? IdRol { get; set; }
-
+        [ForeignKey("IdRol")]
+        public Rol? Rol { get; set; }
     }
 }

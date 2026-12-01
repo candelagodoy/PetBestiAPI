@@ -3,21 +3,27 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace PetBestiAPI.Models
 {
-    [Table("SolicitudesAdopcion")]
+    [Table("solicitudadopcion")]
     public class SolicitudAdopcion
     {
         [Key]
         public int IdAdopcion { get; set; }
 
-        [ForeignKey("IdUsuario")]
         public int? IdUsuario { get; set; }
 
-        [ForeignKey("IdMascota")]
+        [ForeignKey("IdUsuario")]
+        public Usuario? Usuario { get; set; }
+
         public int? IdMascota { get; set; }
+
+        [ForeignKey("IdMascota")]
+        public Mascota? Mascota { get; set; }
 
         public DateTime? FechaSolicitud { get; set; }
 
-        [ForeignKey("IdEstado")]
         public int? IdEstado { get; set; }
+
+        [ForeignKey("IdEstado")]
+        public EstadoAdopcion? Estado { get; set; }
     }
 }

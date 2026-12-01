@@ -29,7 +29,9 @@ namespace PetBestiAPI.Controllers
         //[AllowAnonymous]
         public async Task<IActionResult> Login([FromBody] UsuarioRequest request)
         {
-            var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.Email == request.Email);
+            var usuario = await _context.Usuarios
+                .Include(u => u.Rol)
+                .FirstOrDefaultAsync(u => u.Email == request.Email);
 
             if (usuario == null || !_passwordService.VerifyPassword(request.Clave, usuario.Clave))
             {
@@ -37,7 +39,20 @@ namespace PetBestiAPI.Controllers
             }
 
             string token = _tokenService.GenerarToken(_configuration, usuario);
-            return Ok(new { token });
+
+            // Devolver datos básicos del usuario junto con el token
+            // Así la app mobile no necesita hacer una llamada extra para mostrar el nombre
+            var response = new UsuarioResponse
+            {
+                Token = token,
+                IdUsuario = usuario.IdUsuario.ToString(),
+                Nombre = usuario.Nombre,
+                Apellido = usuario.Apellido,
+                Email = usuario.Email,
+                Rol = usuario.Rol?.TipoRol
+            };
+
+            return Ok(response);
         }
 
         [HttpPost("register")]
@@ -51,7 +66,7 @@ namespace PetBestiAPI.Controllers
             usuario.Clave = _passwordService.HashPassword(usuario.Clave);
             usuario.FechaRegistro = DateTime.Now;
             usuario.Estado = true;
-            usuario.IdRol = 1;
+            usuario.IdRol = 1; // 1 = "registrado" (estado inicial)
 
             await _context.Usuarios.AddAsync(usuario);
             await _context.SaveChangesAsync();
@@ -71,7 +86,9 @@ namespace PetBestiAPI.Controllers
                     return Unauthorized("Usuario no autorizado");
                 }
 
-                var usuario = await _context.Usuarios.SingleOrDefaultAsync(x => x.Email == emailToken);
+                var usuario = await _context.Usuarios
+                    .Include(x => x.Rol)
+                    .SingleOrDefaultAsync(x => x.Email == emailToken);
                 if (usuario == null)
                 {
                     return NotFound("Usuario no encontrado");
@@ -123,6 +140,94 @@ namespace PetBestiAPI.Controllers
             catch (Exception ex)
             {
                 return BadRequest($"Error al actualizar los datos: {ex.Message}");
+            }
+        }
+
+        // Dashboard home: devuelve el nombre y los conteos de tránsitos y adopciones del usuario logueado
+        [HttpGet("resumen")]
+        [Authorize]
+        public async Task<IActionResult> Resumen()
+        {
+            try
+            {
+                string? emailToken = User.Identity?.Name;
+                if (emailToken == null)
+                {
+                    return Unauthorized("Usuario no autorizado");
+                }
+
+                var usuario = await _context.Usuarios
+                    .Include(x => x.Rol)
+                    .FirstOrDefaultAsync(x => x.Email == emailToken);
+
+                if (usuario == null)
+                {
+                    return NotFound("Usuario no encontrado");
+                }
+
+                // IdEstado 5 = "Transitado" en estadotransito
+                var cantidadTransitos = await _context.SolicitudesTransito
+                    .CountAsync(x => x.IdUsuario == usuario.IdUsuario && x.IdEstado == 5);
+
+                // IdEstado 4 = "Adoptado" en estadoadopcion
+                var cantidadAdopciones = await _context.SolicitudesAdopcion
+                    .CountAsync(x => x.IdUsuario == usuario.IdUsuario && x.IdEstado == 4);
+
+                return Ok(new
+                {
+                    nombre = usuario.Nombre,
+                    apellido = usuario.Apellido,
+                    idRol = usuario.IdRol,
+                    rol = usuario.Rol?.TipoRol,
+                    transitos = cantidadTransitos,
+                    adopciones = cantidadAdopciones
+                });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+        // Botón "Sé adoptante o tránsito": cambia el rol del usuario de "registrado" (1) a "en_revision" (2)
+        [HttpPut("solicitarAprobacion")]
+        [Authorize]
+        public async Task<IActionResult> SolicitarAprobacion()
+        {
+            try
+            {
+                string? emailToken = User.Identity?.Name;
+                if (emailToken == null)
+                {
+                    return Unauthorized("Usuario no autorizado");
+                }
+
+                var usuario = await _context.Usuarios
+                    .FirstOrDefaultAsync(x => x.Email == emailToken);
+
+                if (usuario == null)
+                {
+                    return NotFound("Usuario no encontrado");
+                }
+
+                if (usuario.IdRol == 2)
+                {
+                    return BadRequest("Tu solicitud ya está en revisión.");
+                }
+
+                if (usuario.IdRol == 3)
+                {
+                    return BadRequest("Tu perfil ya está aprobado.");
+                }
+
+                usuario.IdRol = 2; // 2 = "en_revision"
+                await _context.SaveChangesAsync();
+
+                return Ok(new { message = "Solicitud enviada. Tu perfil quedó en revisión." });
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(ex.Message);
             }
         }
 

@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace PetBestiAPI.Models
 {
-    [Table("roles")]
+    [Table("rol")]
     public class Rol
     {
         [Key]

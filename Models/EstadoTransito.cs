@@ -3,14 +3,13 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace PetBestiAPI.Models
 {
-    [Table("Estados")]
-    public class Estado
+    [Table("estadotransito")]
+    public class EstadoTransito
     {
         [Key]
         public int IdEstado { get; set; }
 
         [MaxLength(50)]
         public string? NombreEstado { get; set; }
-
     }
 }

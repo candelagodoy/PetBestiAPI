@@ -16,9 +16,9 @@ namespace PetBestiAPI.Services
             var credenciales = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
             var claims = new List<Claim>
                     {
-                        new Claim(ClaimTypes.Name, usuario.Email),
+                        new Claim(ClaimTypes.Name, usuario.Email ?? string.Empty),
                         new Claim("FullName", usuario.Nombre + " " + usuario.Apellido),
-                        //new Claim(ClaimTypes.Role, usuario.IdRol?.TipoRol ?? string.Empty),
+                        new Claim(ClaimTypes.Role, usuario.Rol?.TipoRol ?? string.Empty),
                     };
 
             var token = new JwtSecurityToken(

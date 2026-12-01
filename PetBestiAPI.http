@@ -1,6 +1,171 @@
 @PetBestiAPI_HostAddress = http://localhost:5106
+@token = PEGAR_AQUI_TU_TOKEN_JWT
 
-GET {{PetBestiAPI_HostAddress}}/weatherforecast/
+### ==========================================
+### 1. USUARIOS (Registro, Login, Perfil)
+### ==========================================
+
+POST {{PetBestiAPI_HostAddress}}/api/Usuarios/register
+Content-Type: application/json
+
+{
+  "nombre": "Martina",
+  "apellido": "Gomez",
+  "direccion": "Madrid",
+  "telefono": "600123456",
+  "email": "martina@email.com",
+  "clave": "123456"
+}
+
+###
+
+POST {{PetBestiAPI_HostAddress}}/api/Usuarios/login
+Content-Type: application/json
+
+{
+  "email": "martina@email.com",
+  "clave": "123456"
+}
+
+###
+
+GET {{PetBestiAPI_HostAddress}}/api/Usuarios/perfil
+Authorization: Bearer {{token}}
 Accept: application/json
 
 ###
+
+### ==========================================
+### 2. MASCOTAS (getMascotas, explorar, cargarMascota, actualizarEstado, buscarPorId)
+### ==========================================
+
+# Obtiene las mascotas del usuario logueado
+GET {{PetBestiAPI_HostAddress}}/api/Mascotas
+Authorization: Bearer {{token}}
+Accept: application/json
+
+###
+
+# Vista Explorar (Todas las mascotas)
+GET {{PetBestiAPI_HostAddress}}/api/Mascotas/explorar
+Authorization: Bearer {{token}}
+Accept: application/json
+
+###
+
+# Buscar mascota por ID (Vista Detalle de Mascota)
+GET {{PetBestiAPI_HostAddress}}/api/Mascotas/buscarPorId/1
+Authorization: Bearer {{token}}
+Accept: application/json
+
+###
+
+# Actualizar estado de mascota propia
+PUT {{PetBestiAPI_HostAddress}}/api/Mascotas/actualizarEstado
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "idMascota": 1,
+  "idEstado": 2
+}
+
+###
+
+### ==========================================
+### 3. SOLICITUDES DE ADOPCIÓN
+### ==========================================
+
+# Vista "Mis adopciones": Solicitudes del usuario logueado
+GET {{PetBestiAPI_HostAddress}}/api/SolicitudesAdopcion
+Authorization: Bearer {{token}}
+Accept: application/json
+
+###
+
+# Cargar nueva solicitud de adopción
+POST {{PetBestiAPI_HostAddress}}/api/SolicitudesAdopcion/cargarSolicitud
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "idMascota": 1
+}
+
+###
+
+# Actualizar estado de solicitud de adopción
+PUT {{PetBestiAPI_HostAddress}}/api/SolicitudesAdopcion/actualizarEstado
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "idAdopcion": 1,
+  "idEstado": 2
+}
+
+###
+
+# Buscar solicitud de adopción por ID
+GET {{PetBestiAPI_HostAddress}}/api/SolicitudesAdopcion/buscarPorId/1
+Authorization: Bearer {{token}}
+Accept: application/json
+
+###
+
+### ==========================================
+### 4. SOLICITUDES DE TRÁNSITO
+### ==========================================
+
+# Vista "Mis tránsitos": Tránsitos del usuario logueado
+GET {{PetBestiAPI_HostAddress}}/api/SolicitudesTransito
+Authorization: Bearer {{token}}
+Accept: application/json
+
+###
+
+# Cargar nueva solicitud de tránsito
+POST {{PetBestiAPI_HostAddress}}/api/SolicitudesTransito/cargarSolicitud
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "idMascota": 1,
+  "fechaInicio": "2026-05-12",
+  "fechaFin": "2026-06-28"
+}
+
+###
+
+# Actualizar estado de solicitud de tránsito
+PUT {{PetBestiAPI_HostAddress}}/api/SolicitudesTransito/actualizarEstado
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "idTransito": 1,
+  "idEstado": 3
+}
+
+###
+
+# Buscar solicitud de tránsito por ID
+GET {{PetBestiAPI_HostAddress}}/api/SolicitudesTransito/buscarPorId/1
+Authorization: Bearer {{token}}
+Accept: application/json
+
+###
+
+### ==========================================
+### 5. ROLES Y ESTADOS
+### ==========================================
+
+GET {{PetBestiAPI_HostAddress}}/api/Estados
+Authorization: Bearer {{token}}
+Accept: application/json
+
+###
+
+GET {{PetBestiAPI_HostAddress}}/api/Roles
+Authorization: Bearer {{token}}
+Accept: application/json

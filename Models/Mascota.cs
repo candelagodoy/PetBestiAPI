@@ -3,7 +3,7 @@ using System.ComponentModel.DataAnnotations.Schema;
 
 namespace PetBestiAPI.Models
 {
-    [Table("Mascotas")]
+    [Table("mascota")]
     public class Mascota
     {
         [Key]
@@ -25,14 +25,22 @@ namespace PetBestiAPI.Models
         [MaxLength(200)]
         public string? Descripcion { get; set; }
 
+        [MaxLength(100)]
+        public string? Foto { get; set; }
+
+        [NotMapped]
+        public IFormFile? FotoFile { get; set; }
+
         public DateTime? FechaPublicacion { get; set; }
 
-        [ForeignKey("IdUsuario")]
         public int? IdUsuario { get; set; }
 
-        [ForeignKey("IdEstado")]
+        [ForeignKey("IdUsuario")]
+        public Usuario? Usuario { get; set; }
+
         public int? IdEstado { get; set; }
 
-
+        [ForeignKey("IdEstado")]
+        public EstadoMascota? Estado { get; set; }
     }
 }
