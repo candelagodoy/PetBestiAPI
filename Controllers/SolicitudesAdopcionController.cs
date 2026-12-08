@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using PetBestiAPI.DTOs.Response;
 using PetBestiAPI.Models;
 
 namespace PetBestiAPI.Controllers
@@ -44,6 +45,41 @@ namespace PetBestiAPI.Controllers
                     .ToListAsync();
 
                 return Ok(solicitudes);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+        // Obtiene las mascotas adoptadas por el usuario logueado (IdEstado 4 = "Adoptado" en estadoadopcion)
+        [HttpGet("mascotasAdoptadas")]
+        public async Task<IActionResult> getMascotasAdoptadas()
+        {
+            try
+            {
+                string? emailToken = User.Identity?.Name;
+                if (emailToken == null)
+                {
+                    return Unauthorized("Usuario no autorizado");
+                }
+
+                var usuario = await context.Usuarios.FirstOrDefaultAsync(x => x.Email == emailToken);
+                if (usuario == null)
+                {
+                    return NotFound("Usuario no encontrado");
+                }
+
+                var mascotas = await MascotaCardResponse.ProjectFrom(
+                        context.SolicitudesAdopcion
+                            .AsNoTracking()
+                            .Where(x => x.IdUsuario == usuario.IdUsuario && x.IdEstado == 4 && x.Mascota != null)
+                            .OrderByDescending(x => x.FechaSolicitud)
+                            .ThenByDescending(x => x.IdAdopcion)
+                            .Select(x => x.Mascota!))
+                    .ToListAsync();
+
+                return Ok(mascotas);
             }
             catch (Exception ex)
             {
@@ -109,6 +145,11 @@ namespace PetBestiAPI.Controllers
                 if (usuario == null)
                 {
                     return NotFound("Usuario no encontrado");
+                }
+
+                if (!usuario.TienePerfilCompleto())
+                {
+                    return BadRequest("Para realizar una solicitud debes completar tu dirección, teléfono y sobre mí en tu perfil.");
                 }
 
                 var mascota = await context.Mascotas.FindAsync(solicitud.IdMascota); // verifico que la mascota exista

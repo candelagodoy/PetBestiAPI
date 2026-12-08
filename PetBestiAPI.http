@@ -53,6 +53,13 @@ Accept: application/json
 
 ###
 
+# Vista Recién llegados (mascotas en adopción o tránsito)
+GET {{PetBestiAPI_HostAddress}}/api/Mascotas/recienLlegados?cantidad=3
+Authorization: Bearer {{token}}
+Accept: application/json
+
+###
+
 # Buscar mascota por ID (Vista Detalle de Mascota)
 GET {{PetBestiAPI_HostAddress}}/api/Mascotas/buscarPorId/1
 Authorization: Bearer {{token}}

@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using PetBestiAPI.DTOs.Request;
+using PetBestiAPI.DTOs.Response;
 using PetBestiAPI.Models;
 
 namespace PetBestiAPI.Controllers
@@ -68,9 +70,10 @@ namespace PetBestiAPI.Controllers
                     return NotFound("Usuario no encontrado");
                 }
 
-                var mascotas = await context.Mascotas
-                    .Include(x => x.Estado)
-                    .Include(x => x.Usuario)
+                var mascotas = await ProyectarCards(
+                        context.Mascotas
+                            .AsNoTracking()
+                            .Where(x => x.IdEstado == 2 || x.IdEstado == 3))
                     .ToListAsync();
 
                 return Ok(mascotas);
@@ -79,6 +82,51 @@ namespace PetBestiAPI.Controllers
             {
                 return BadRequest(ex.Message);
             }
+        }
+
+        // Obtiene las mascotas recién llegadas en adopción (2) o tránsito (3)
+        [HttpGet("recienLlegados")]
+        public async Task<IActionResult> recienLlegados([FromQuery] int cantidad = 3)
+        {
+            try
+            {
+                string? emailToken = User.Identity?.Name;
+                if (emailToken == null)
+                {
+                    return Unauthorized("Usuario no autorizado");
+                }
+
+                var usuario = await context.Usuarios.FirstOrDefaultAsync(x => x.Email == emailToken);
+                if (usuario == null)
+                {
+                    return NotFound("Usuario no encontrado");
+                }
+
+                if (cantidad <= 0)
+                {
+                    cantidad = 3;
+                }
+
+                var mascotas = await ProyectarCards(
+                        context.Mascotas
+                            .AsNoTracking()
+                            .Where(x => x.IdEstado == 2 || x.IdEstado == 3)
+                            .OrderByDescending(x => x.FechaPublicacion)
+                            .ThenByDescending(x => x.IdMascota)
+                            .Take(cantidad))
+                    .ToListAsync();
+
+                return Ok(mascotas);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+        private static IQueryable<MascotaCardResponse> ProyectarCards(IQueryable<Mascota> query)
+        {
+            return MascotaCardResponse.ProjectFrom(query);
         }
 
         // Actualiza el estado de una mascota del usuario logueado
@@ -122,11 +170,11 @@ namespace PetBestiAPI.Controllers
 
         // Carga una nueva mascota con imagen en wwwroot/cargadas
         [HttpPost("cargarMascota")]
-        public async Task<IActionResult> cargarMascota([FromForm] Mascota mascota)
+        public async Task<IActionResult> cargarMascota([FromForm] CargarMascotaRequest request)
         {
             try
             {
-                var imagen = mascota.FotoFile;
+                var imagen = request.FotoFile;
 
                 string? emailToken = User.Identity?.Name; // verificar el usuario logeado del token
                 if (emailToken == null)
@@ -140,9 +188,19 @@ namespace PetBestiAPI.Controllers
                     return NotFound("Usuario no encontrado");
                 }
 
-                mascota.IdEstado = 7; // 1 = Ingresado(requiere aprobacion)
-                mascota.IdUsuario = usuario.IdUsuario;
-                mascota.FechaPublicacion = DateTime.Now;
+                var mascota = new Mascota
+                {
+                    Nombre = request.Nombre,
+                    Especie = request.Especie,
+                    Raza = request.Raza,
+                    Edad = request.Edad,
+                    UnidadEdad = request.UnidadEdad,
+                    Tamanio = request.Tamanio,
+                    Descripcion = request.Descripcion,
+                    IdEstado = 7, // 1 = Ingresado(requiere aprobacion)
+                    IdUsuario = usuario.IdUsuario,
+                    FechaPublicacion = DateTime.Now
+                };
 
                 if (imagen != null && imagen.Length > 0) // verifico que la foto no este vacia
                 {

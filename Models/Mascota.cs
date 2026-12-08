@@ -19,6 +19,9 @@ namespace PetBestiAPI.Models
         public string? Raza { get; set; }
         public int? Edad { get; set; }
 
+        [MaxLength(20)]
+        public string? UnidadEdad { get; set; }
+
         [MaxLength(50)]
         public string? Tamanio { get; set; }
 

@@ -49,24 +49,34 @@ namespace PetBestiAPI.Controllers
                 Nombre = usuario.Nombre,
                 Apellido = usuario.Apellido,
                 Email = usuario.Email,
-                Rol = usuario.Rol?.TipoRol
+                Rol = usuario.Rol?.TipoRol,
+                SobreMi = usuario.SobreMi
             };
 
             return Ok(response);
         }
 
         [HttpPost("register")]
-        public async Task<IActionResult> Register([FromBody] Usuario usuario)
+        public async Task<IActionResult> Register([FromBody] RegisterRequest request)
         {
-            if (await _context.Usuarios.AnyAsync(u => u.Email == usuario.Email))
+            if (await _context.Usuarios.AnyAsync(u => u.Email == request.Email))
             {
                 return BadRequest(new { message = "El correo electrónico ya está registrado." });
             }
 
-            usuario.Clave = _passwordService.HashPassword(usuario.Clave);
-            usuario.FechaRegistro = DateTime.Now;
-            usuario.Estado = true;
-            usuario.IdRol = 1; // 1 = "registrado" (estado inicial)
+            var usuario = new Usuario
+            {
+                Nombre = request.Nombre,
+                Apellido = request.Apellido,
+                Direccion = request.Direccion,
+                Telefono = request.Telefono,
+                Email = request.Email,
+                Clave = _passwordService.HashPassword(request.Clave),
+                SobreMi = request.SobreMi ?? string.Empty,
+                FechaRegistro = DateTime.Now,
+                Estado = true,
+                IdRol = 1 // 1 = "registrado" (estado inicial)
+            };
 
             await _context.Usuarios.AddAsync(usuario);
             await _context.SaveChangesAsync();
@@ -132,6 +142,7 @@ namespace PetBestiAPI.Controllers
                 usuario.FechaRegistro = usuarioO.FechaRegistro; // Conserva la fecha de registro original
                 usuario.IdRol = usuarioO.IdRol; // Conserva el rol original
                 usuario.Estado = usuarioO.Estado; // Conserva el estado original
+                usuario.SobreMi ??= usuarioO.SobreMi ?? string.Empty; // Conserva SobreMi si no se envía
 
                 _context.Entry(usuarioO).CurrentValues.SetValues(usuario); // copia los valores del request al usuario original
                 await _context.SaveChangesAsync();
@@ -179,51 +190,10 @@ namespace PetBestiAPI.Controllers
                     apellido = usuario.Apellido,
                     idRol = usuario.IdRol,
                     rol = usuario.Rol?.TipoRol,
+                    sobreMi = usuario.SobreMi,
                     transitos = cantidadTransitos,
                     adopciones = cantidadAdopciones
                 });
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(ex.Message);
-            }
-        }
-
-        // Botón "Sé adoptante o tránsito": cambia el rol del usuario de "registrado" (1) a "en_revision" (2)
-        [HttpPut("solicitarAprobacion")]
-        [Authorize]
-        public async Task<IActionResult> SolicitarAprobacion()
-        {
-            try
-            {
-                string? emailToken = User.Identity?.Name;
-                if (emailToken == null)
-                {
-                    return Unauthorized("Usuario no autorizado");
-                }
-
-                var usuario = await _context.Usuarios
-                    .FirstOrDefaultAsync(x => x.Email == emailToken);
-
-                if (usuario == null)
-                {
-                    return NotFound("Usuario no encontrado");
-                }
-
-                if (usuario.IdRol == 2)
-                {
-                    return BadRequest("Tu solicitud ya está en revisión.");
-                }
-
-                if (usuario.IdRol == 3)
-                {
-                    return BadRequest("Tu perfil ya está aprobado.");
-                }
-
-                usuario.IdRol = 2; // 2 = "en_revision"
-                await _context.SaveChangesAsync();
-
-                return Ok(new { message = "Solicitud enviada. Tu perfil quedó en revisión." });
             }
             catch (Exception ex)
             {

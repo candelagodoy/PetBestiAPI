@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using PetBestiAPI.DTOs.Response;
 using PetBestiAPI.Models;
 
 namespace PetBestiAPI.Controllers
@@ -44,6 +45,64 @@ namespace PetBestiAPI.Controllers
                     .ToListAsync();
 
                 return Ok(transitos);
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
+        // Obtiene las mascotas transitadas por el usuario logueado (IdEstado 5 = "Transitado" en estadotransito)
+        [HttpGet("mascotasTransitadas")]
+        public async Task<IActionResult> getMascotasTransitadas([FromQuery] bool soloActivos = false)
+        {
+            try
+            {
+                string? emailToken = User.Identity?.Name;
+                if (emailToken == null)
+                {
+                    return Unauthorized("Usuario no autorizado");
+                }
+
+                var usuario = await context.Usuarios.FirstOrDefaultAsync(x => x.Email == emailToken);
+                if (usuario == null)
+                {
+                    return NotFound("Usuario no encontrado");
+                }
+
+                var ahora = DateTime.Now;
+                var query = context.SolicitudesTransito
+                    .AsNoTracking()
+                    .Where(x => x.IdUsuario == usuario.IdUsuario && x.IdEstado == 5 && x.Mascota != null);
+
+                if (soloActivos)
+                {
+                    query = query.Where(x => x.FechaFin == null || x.FechaFin >= ahora);
+                }
+
+                var mascotas = await query
+                    .OrderByDescending(x => x.FechaInicio)
+                    .ThenByDescending(x => x.IdTransito)
+                    .Select(x => new MascotaTransitadaResponse
+                    {
+                        IdMascota = x.Mascota!.IdMascota,
+                        Nombre = x.Mascota.Nombre,
+                        Especie = x.Mascota.Especie,
+                        Raza = x.Mascota.Raza,
+                        Edad = x.Mascota.Edad,
+                        UnidadEdad = x.Mascota.UnidadEdad,
+                        Tamanio = x.Mascota.Tamanio,
+                        Foto = x.Mascota.Foto,
+                        FechaPublicacion = x.Mascota.FechaPublicacion,
+                        IdEstado = x.Mascota.IdEstado,
+                        NombreEstado = x.Mascota.Estado != null ? x.Mascota.Estado.NombreEstado : null,
+                        FechaInicio = x.FechaInicio,
+                        FechaFin = x.FechaFin,
+                        EnCurso = x.FechaFin == null || x.FechaFin >= ahora
+                    })
+                    .ToListAsync();
+
+                return Ok(mascotas);
             }
             catch (Exception ex)
             {
@@ -109,6 +168,11 @@ namespace PetBestiAPI.Controllers
                 if (usuario == null)
                 {
                     return NotFound("Usuario no encontrado");
+                }
+
+                if (!usuario.TienePerfilCompleto())
+                {
+                    return BadRequest("Para realizar una solicitud debes completar tu dirección, teléfono y sobre mí en tu perfil.");
                 }
 
                 var mascota = await context.Mascotas.FindAsync(transito.IdMascota); // verifico que la mascota exista

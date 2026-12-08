@@ -12,7 +12,7 @@ var configuration = builder.Configuration;
 builder.Services.AddDbContext<DataContext>(
     options => options.UseMySql(
         configuration["ConnectionStrings:MySql"],
-        ServerVersion.AutoDetect(configuration["ConnectionStrings:MySql"])
+        new MariaDbServerVersion(new Version(10, 4, 32))
     )
 );
 
