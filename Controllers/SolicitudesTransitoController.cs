@@ -41,7 +41,7 @@ namespace PetBestiAPI.Controllers
                 var transitos = await context.SolicitudesTransito
                     .Include(x => x.Mascota)
                     .Include(x => x.Estado)
-                    .Where(x => x.IdUsuario == usuario.IdUsuario)
+                    .Where(x => x.IdUsuario == usuario.IdUsuario && x.IdEstado != 5) // excluye las ya transitadas (5)
                     .ToListAsync();
 
                 return Ok(transitos);
@@ -110,9 +110,10 @@ namespace PetBestiAPI.Controllers
             }
         }
 
-        // Actualiza el estado de una solicitud de tránsito (por parte del dueño de la mascota)
-        [HttpPut("actualizarEstado")]
-        public async Task<IActionResult> actualizarEstado([FromBody] SolicitudTransito transito)
+        // Concreta un tránsito: la solicitud pasa a Transitado (5), la mascota a Transitada (5)
+        // y las demás solicitudes pendientes (1) de esa mascota pasan a Denegada (3)
+        [HttpPut("cambiarEstadoTransito/{idTransito}")]
+        public async Task<IActionResult> cambiarEstadoTransito(int idTransito)
         {
             try
             {
@@ -128,23 +129,56 @@ namespace PetBestiAPI.Controllers
                     return NotFound("Usuario no encontrado");
                 }
 
-                var transitoOriginal = await context.SolicitudesTransito
+                var solicitud = await context.SolicitudesTransito
                     .Include(x => x.Mascota)
-                    .FirstOrDefaultAsync(x => x.IdTransito == transito.IdTransito); // transito de la base
+                    .FirstOrDefaultAsync(x => x.IdTransito == idTransito);
 
-                if (transitoOriginal == null)
+                if (solicitud == null)
                 {
                     return NotFound("Solicitud de tránsito no encontrada");
                 }
 
-                if (transitoOriginal.Mascota?.IdUsuario != usuario.IdUsuario) // verificar que el usuario sea el duenio de la mascota
+                if (solicitud.Mascota == null)
                 {
-                    return BadRequest("La mascota no pertenece al usuario");
+                    return NotFound("Mascota no encontrada");
                 }
 
-                transitoOriginal.IdEstado = transito.IdEstado; // solo seteo el estado
+                if (solicitud.IdEstado != 1) // solo se puede concretar una solicitud pendiente
+                {
+                    return BadRequest("Solo se puede concretar una solicitud en estado pendiente");
+                }
+
+                if (solicitud.Mascota.IdEstado == 4 || solicitud.Mascota.IdEstado == 5)
+                {
+                    return BadRequest("La mascota ya fue adoptada o transitada");
+                }
+
+                solicitud.IdEstado = 5; // Transitado
+                solicitud.Mascota.IdEstado = 5; // Transitada
+
+                var otrasPendientes = await context.SolicitudesTransito
+                    .Where(x => x.IdMascota == solicitud.IdMascota
+                             && x.IdTransito != solicitud.IdTransito
+                             && x.IdEstado == 1)
+                    .ToListAsync();
+
+                foreach (var otra in otrasPendientes)
+                {
+                    otra.IdEstado = 3; // Denegada
+                }
+
+                // también deniega las solicitudes de adopción pendientes de esa mascota
+                var adopcionesPendientes = await context.SolicitudesAdopcion
+                    .Where(x => x.IdMascota == solicitud.IdMascota && x.IdEstado == 1)
+                    .ToListAsync();
+
+                foreach (var a in adopcionesPendientes)
+                {
+                    a.IdEstado = 3; // Denegada
+                }
+
                 await context.SaveChangesAsync();
-                return Ok("Solicitud de tránsito actualizada correctamente");
+                return Ok("Tránsito concretado correctamente");
             }
             catch (Exception ex)
             {
@@ -181,8 +215,30 @@ namespace PetBestiAPI.Controllers
                     return NotFound("Mascota no encontrada");
                 }
 
+                if (mascota.IdEstado == 4 || mascota.IdEstado == 5) // ya adoptada o transitada
+                {
+                    return BadRequest("La mascota ya no está disponible");
+                }
+
+                // evita que el mismo usuario envíe otra solicitud para la misma mascota (se ignoran las denegadas)
+                bool yaSolicitada = await context.SolicitudesTransito.AnyAsync(x =>
+                    x.IdUsuario == usuario.IdUsuario &&
+                    x.IdMascota == transito.IdMascota &&
+                    x.IdEstado != 3);
+
+                if (yaSolicitada)
+                {
+                    return Conflict("Ya enviaste una solicitud de tránsito para esta mascota.");
+                }
+
                 transito.IdUsuario = usuario.IdUsuario;
                 transito.FechaInicio = transito.FechaInicio ?? DateTime.Now;
+
+                // la fecha de inicio debe ser anterior a la fecha de fin
+                if (transito.FechaFin != null && transito.FechaInicio >= transito.FechaFin)
+                {
+                    return BadRequest("La fecha de inicio debe ser anterior a la fecha de fin.");
+                }
                 transito.IdEstado = 1; // estado inicial por defecto
 
                 context.SolicitudesTransito.Add(transito);

@@ -41,7 +41,7 @@ namespace PetBestiAPI.Controllers
                 var solicitudes = await context.SolicitudesAdopcion
                     .Include(x => x.Mascota)
                     .Include(x => x.Estado)
-                    .Where(x => x.IdUsuario == usuario.IdUsuario)
+                    .Where(x => x.IdUsuario == usuario.IdUsuario && x.IdEstado != 4) // excluye las ya adoptadas (4)
                     .ToListAsync();
 
                 return Ok(solicitudes);
@@ -87,9 +87,10 @@ namespace PetBestiAPI.Controllers
             }
         }
 
-        // Actualiza el estado de una solicitud de adopción (por parte del dueño de la mascota)
-        [HttpPut("actualizarEstado")]
-        public async Task<IActionResult> actualizarEstado([FromBody] SolicitudAdopcion solicitud)
+        // Concreta una adopción: la solicitud pasa a Adoptado (4), la mascota a Adoptada (4)
+        // y las demás solicitudes pendientes (1) de esa mascota pasan a Denegada (3)
+        [HttpPut("cambiarEstadoAdopcion/{idAdopcion}")]
+        public async Task<IActionResult> cambiarEstadoAdopcion(int idAdopcion)
         {
             try
             {
@@ -105,23 +106,56 @@ namespace PetBestiAPI.Controllers
                     return NotFound("Usuario no encontrado");
                 }
 
-                var solicitudOriginal = await context.SolicitudesAdopcion
+                var solicitud = await context.SolicitudesAdopcion
                     .Include(x => x.Mascota)
-                    .FirstOrDefaultAsync(x => x.IdAdopcion == solicitud.IdAdopcion); // solicitud de la base
+                    .FirstOrDefaultAsync(x => x.IdAdopcion == idAdopcion);
 
-                if (solicitudOriginal == null)
+                if (solicitud == null)
                 {
                     return NotFound("Solicitud de adopción no encontrada");
                 }
 
-                if (solicitudOriginal.Mascota?.IdUsuario != usuario.IdUsuario) // verificar que el usuario sea el duenio de la mascota
+                if (solicitud.Mascota == null)
                 {
-                    return BadRequest("La mascota no pertenece al usuario");
+                    return NotFound("Mascota no encontrada");
                 }
 
-                solicitudOriginal.IdEstado = solicitud.IdEstado; // solo seteo el estado
+                if (solicitud.IdEstado != 1) // solo se puede concretar una solicitud pendiente
+                {
+                    return BadRequest("Solo se puede concretar una solicitud en estado pendiente");
+                }
+
+                if (solicitud.Mascota.IdEstado == 4 || solicitud.Mascota.IdEstado == 5)
+                {
+                    return BadRequest("La mascota ya fue adoptada o transitada");
+                }
+
+                solicitud.IdEstado = 4; // Adoptado
+                solicitud.Mascota.IdEstado = 4; // Adoptada
+
+                var otrasPendientes = await context.SolicitudesAdopcion
+                    .Where(x => x.IdMascota == solicitud.IdMascota
+                             && x.IdAdopcion != solicitud.IdAdopcion
+                             && x.IdEstado == 1)
+                    .ToListAsync();
+
+                foreach (var otra in otrasPendientes)
+                {
+                    otra.IdEstado = 3; // Denegada
+                }
+
+                // también deniega las solicitudes de tránsito pendientes de esa mascota
+                var transitosPendientes = await context.SolicitudesTransito
+                    .Where(x => x.IdMascota == solicitud.IdMascota && x.IdEstado == 1)
+                    .ToListAsync();
+
+                foreach (var t in transitosPendientes)
+                {
+                    t.IdEstado = 3; // Denegada
+                }
+
                 await context.SaveChangesAsync();
-                return Ok("Solicitud de adopción actualizada correctamente");
+                return Ok("Adopción concretada correctamente");
             }
             catch (Exception ex)
             {
@@ -157,6 +191,23 @@ namespace PetBestiAPI.Controllers
                 {
                     return NotFound("Mascota no encontrada");
                 }
+
+                if (mascota.IdEstado == 4 || mascota.IdEstado == 5) // ya adoptada o transitada
+                {
+                    return BadRequest("La mascota ya no está disponible");
+                }
+
+                // evita que el mismo usuario envíe otra solicitud para la misma mascota (se ignoran las denegadas)
+                bool yaSolicitada = await context.SolicitudesAdopcion.AnyAsync(x =>
+                    x.IdUsuario == usuario.IdUsuario &&
+                    x.IdMascota == solicitud.IdMascota &&
+                    x.IdEstado != 3);
+
+                if (yaSolicitada)
+                {
+                    return Conflict("Ya enviaste una solicitud de adopción para esta mascota.");
+                }
+
 
                 solicitud.IdUsuario = usuario.IdUsuario;
                 solicitud.FechaSolicitud = DateTime.Now;

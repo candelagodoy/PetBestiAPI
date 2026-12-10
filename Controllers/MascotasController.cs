@@ -73,7 +73,7 @@ namespace PetBestiAPI.Controllers
                 var mascotas = await ProyectarCards(
                         context.Mascotas
                             .AsNoTracking()
-                            .Where(x => x.IdEstado == 2 || x.IdEstado == 3))
+                            .Where(x => x.IdEstado == 2 || x.IdEstado == 3 || x.IdEstado == 1))
                     .ToListAsync();
 
                 return Ok(mascotas);
@@ -197,7 +197,7 @@ namespace PetBestiAPI.Controllers
                     UnidadEdad = request.UnidadEdad,
                     Tamanio = request.Tamanio,
                     Descripcion = request.Descripcion,
-                    IdEstado = 7, // 1 = Ingresado(requiere aprobacion)
+                    IdEstado = 7, // 7 = Ingresado(requiere aprobacion)
                     IdUsuario = usuario.IdUsuario,
                     FechaPublicacion = DateTime.Now
                 };
