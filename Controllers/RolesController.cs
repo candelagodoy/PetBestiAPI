@@ -39,29 +39,5 @@ namespace PetBestiAPI.Controllers
             }
         }
 
-        [HttpGet("buscarPorId/{idRol}")]
-        public async Task<IActionResult> buscarPorId(int idRol)
-        {
-            try
-            {
-                string? emailToken = User.Identity?.Name;
-                if (emailToken == null)
-                {
-                    return Unauthorized("Usuario no autorizado");
-                }
-
-                var rol = await context.Roles.FindAsync(idRol);
-                if (rol == null)
-                {
-                    return NotFound("Rol no encontrado");
-                }
-
-                return Ok(rol);
-            }
-            catch (Exception ex)
-            {
-                return BadRequest(ex.Message);
-            }
-        }
     }
 }

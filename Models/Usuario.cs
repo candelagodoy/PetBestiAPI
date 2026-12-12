@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
+using System.Text.Json.Serialization;
 
 namespace PetBestiAPI.Models
 {
@@ -19,6 +20,7 @@ namespace PetBestiAPI.Models
         public string? Telefono { get; set; }
         [MaxLength(100)]
         public string? Email { get; set; }
+        [JsonIgnore]//para que nongun json incluya la clave
         [MaxLength(100)]
         public string? Clave { get; set; }
         [MaxLength(500)]

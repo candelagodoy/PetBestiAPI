@@ -26,7 +26,7 @@ namespace PetBestiAPI.Controllers
         }
 
         [HttpPost("login")]
-        //[AllowAnonymous]
+        [AllowAnonymous]
         public async Task<IActionResult> Login([FromBody] UsuarioRequest request)
         {
             var usuario = await _context.Usuarios
@@ -40,8 +40,7 @@ namespace PetBestiAPI.Controllers
 
             string token = _tokenService.GenerarToken(_configuration, usuario);
 
-            // Devolver datos básicos del usuario junto con el token
-            // Así la app mobile no necesita hacer una llamada extra para mostrar el nombre
+            // datos básicos del usuario junto con el token
             var response = new UsuarioResponse
             {
                 Token = token,
@@ -119,13 +118,15 @@ namespace PetBestiAPI.Controllers
         {
             try
             {
-                string? emailToken = User.Identity?.Name; // email del usuario autenticado
+                string? emailToken = User.Identity?.Name;
                 if (emailToken == null)
                 {
                     return Unauthorized("Usuario no autorizado");
                 }
 
-                var usuarioO = await _context.Usuarios.FirstOrDefaultAsync(x => x.Email == emailToken); // busca el usuario en la base
+                var usuarioO = await _context.Usuarios
+                    .Include(x => x.Rol)
+                    .FirstOrDefaultAsync(x => x.Email == emailToken);
 
                 if (usuarioO == null)
                 {
@@ -143,10 +144,12 @@ namespace PetBestiAPI.Controllers
                 usuario.IdRol = usuarioO.IdRol; // Conserva el rol original
                 usuario.Estado = usuarioO.Estado; // Conserva el estado original
                 usuario.SobreMi ??= usuarioO.SobreMi ?? string.Empty; // Conserva SobreMi si no se envía
+                usuario.Direccion ??= usuarioO.Direccion ?? string.Empty; // Conserva Direccion si no se envía
+                usuario.Telefono ??= usuarioO.Telefono ?? string.Empty; // Conserva Telefono si no se envía
 
                 _context.Entry(usuarioO).CurrentValues.SetValues(usuario); // copia los valores del request al usuario original
                 await _context.SaveChangesAsync();
-                return Ok("Datos actualizados correctamente.");
+                return Ok(usuarioO);
             }
             catch (Exception ex)
             {
@@ -154,7 +157,7 @@ namespace PetBestiAPI.Controllers
             }
         }
 
-        // Dashboard home: devuelve el nombre y los conteos de tránsitos y adopciones del usuario logueado
+        // devuelve el nombre y los conteos de tránsitos y adopciones del usuario logueado
         [HttpGet("resumen")]
         [Authorize]
         public async Task<IActionResult> Resumen()
