@@ -20,19 +20,19 @@ namespace PetBestiAPI.Controllers
             configuration = _configuration;
         }
 
-        // Vista "Mis tránsitos": Obtiene los tránsitos del usuario logueado
+
         [HttpGet]
-        public async Task<IActionResult> getSolicitudesTransito()
+        public async Task<IActionResult> getSolicitudesTransito()//solicitudes de tránsito del usuario logueado
         {
             try
             {
-                string? emailToken = User.Identity?.Name; // verificar el usuario logeado del token
+                string? emailToken = User.Identity?.Name;
                 if (emailToken == null)
                 {
                     return Unauthorized("Usuario no autorizado");
                 }
 
-                var usuario = context.Usuarios.FirstOrDefault(x => x.Email == emailToken); // verificar el usuario
+                var usuario = context.Usuarios.FirstOrDefault(x => x.Email == emailToken);
                 if (usuario == null)
                 {
                     return NotFound("Usuario no encontrado");
@@ -41,7 +41,7 @@ namespace PetBestiAPI.Controllers
                 var transitos = await context.SolicitudesTransito
                     .Include(x => x.Mascota)
                     .Include(x => x.Estado)
-                    .Where(x => x.IdUsuario == usuario.IdUsuario && x.IdEstado != 5) // excluye las ya transitadas (5)
+                    .Where(x => x.IdUsuario == usuario.IdUsuario && x.IdEstado != 5)
                     .ToListAsync();
 
                 return Ok(transitos);
@@ -52,9 +52,9 @@ namespace PetBestiAPI.Controllers
             }
         }
 
-        // Obtiene las mascotas transitadas por el usuario logueado (IdEstado 5 = "Transitado" en estadotransito)
+
         [HttpGet("mascotasTransitadas")]
-        public async Task<IActionResult> getMascotasTransitadas([FromQuery] bool soloActivos = false)
+        public async Task<IActionResult> getMascotasTransitadas([FromQuery] bool soloActivos = false)//mascotas transitadas por el usuario logueado
         {
             try
             {
@@ -113,11 +113,12 @@ namespace PetBestiAPI.Controllers
         // Concreta un tránsito: la solicitud pasa a Transitado (5), la mascota a Transitada (5)
         // y las demás solicitudes pendientes (1) de esa mascota pasan a Denegada (3)
         [HttpPut("cambiarEstadoTransito/{idTransito}")]
+        [Authorize(Roles = "admin")] // solo un administrador puede concretar tránsitos
         public async Task<IActionResult> cambiarEstadoTransito(int idTransito)
         {
             try
             {
-                string? emailToken = User.Identity?.Name; // verificar el usuario logeado del token
+                string? emailToken = User.Identity?.Name;
                 if (emailToken == null)
                 {
                     return Unauthorized("Usuario no autorizado");
@@ -143,7 +144,7 @@ namespace PetBestiAPI.Controllers
                     return NotFound("Mascota no encontrada");
                 }
 
-                if (solicitud.IdEstado != 1) // solo se puede concretar una solicitud pendiente
+                if (solicitud.IdEstado != 1) // solo solicitud pendiente
                 {
                     return BadRequest("Solo se puede concretar una solicitud en estado pendiente");
                 }
@@ -186,19 +187,19 @@ namespace PetBestiAPI.Controllers
             }
         }
 
-        // Crea una nueva solicitud de tránsito (Botón "Tránsito")
+        // nueva solicitud de tránsito 
         [HttpPost("cargarSolicitud")]
         public async Task<IActionResult> cargarSolicitud([FromBody] SolicitudTransito transito)
         {
             try
             {
-                string? emailToken = User.Identity?.Name; // verificar el usuario logeado del token
+                string? emailToken = User.Identity?.Name;
                 if (emailToken == null)
                 {
                     return Unauthorized("Usuario no autorizado");
                 }
 
-                var usuario = context.Usuarios.FirstOrDefault(x => x.Email == emailToken); // verificar el usuario
+                var usuario = context.Usuarios.FirstOrDefault(x => x.Email == emailToken);
                 if (usuario == null)
                 {
                     return NotFound("Usuario no encontrado");
@@ -209,13 +210,13 @@ namespace PetBestiAPI.Controllers
                     return BadRequest("Para realizar una solicitud debes completar tu dirección, teléfono y sobre mí en tu perfil.");
                 }
 
-                var mascota = await context.Mascotas.FindAsync(transito.IdMascota); // verifico que la mascota exista
+                var mascota = await context.Mascotas.FindAsync(transito.IdMascota);
                 if (mascota == null)
                 {
                     return NotFound("Mascota no encontrada");
                 }
 
-                if (mascota.IdEstado == 4 || mascota.IdEstado == 5) // ya adoptada o transitada
+                if (mascota.IdEstado == 4 || mascota.IdEstado == 5)
                 {
                     return BadRequest("La mascota ya no está disponible");
                 }
@@ -253,19 +254,19 @@ namespace PetBestiAPI.Controllers
             }
         }
 
-        // Busca una solicitud de tránsito por su ID
+
         [HttpGet("buscarPorId/{idTransito}")]
         public async Task<IActionResult> buscarPorId(int idTransito)
         {
             try
             {
-                string? emailToken = User.Identity?.Name; // verificar el usuario logeado del token
+                string? emailToken = User.Identity?.Name;
                 if (emailToken == null)
                 {
                     return Unauthorized("Usuario no autorizado");
                 }
 
-                var usuario = context.Usuarios.FirstOrDefault(x => x.Email == emailToken); // verificar el usuario
+                var usuario = context.Usuarios.FirstOrDefault(x => x.Email == emailToken);
                 if (usuario == null)
                 {
                     return NotFound("Usuario no encontrado");
@@ -274,7 +275,7 @@ namespace PetBestiAPI.Controllers
                 var transito = await context.SolicitudesTransito
                     .Include(x => x.Mascota)
                     .Include(x => x.Estado)
-                    .FirstOrDefaultAsync(x => x.IdTransito == idTransito); // busco el transito en la base
+                    .FirstOrDefaultAsync(x => x.IdTransito == idTransito);
 
                 if (transito == null)
                 {

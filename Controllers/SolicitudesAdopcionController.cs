@@ -20,13 +20,12 @@ namespace PetBestiAPI.Controllers
             configuration = _configuration;
         }
 
-        // Vista "Mis adopciones": Obtiene las solicitudes de adopción del usuario logueado
         [HttpGet]
-        public async Task<IActionResult> getSolicitudesAdopcion()
+        public async Task<IActionResult> getSolicitudesAdopcion()//solicitudes de adopcion del usuario logueado
         {
             try
             {
-                string? emailToken = User.Identity?.Name; // verificar el usuario logeado del token
+                string? emailToken = User.Identity?.Name;
                 if (emailToken == null)
                 {
                     return Unauthorized("Usuario no autorizado");
@@ -52,7 +51,7 @@ namespace PetBestiAPI.Controllers
             }
         }
 
-        // Obtiene las mascotas adoptadas por el usuario logueado (IdEstado 4 = "Adoptado" en estadoadopcion)
+        //  mascotas adoptadas por el usuario logueado
         [HttpGet("mascotasAdoptadas")]
         public async Task<IActionResult> getMascotasAdoptadas()
         {
@@ -90,17 +89,18 @@ namespace PetBestiAPI.Controllers
         // Concreta una adopción: la solicitud pasa a Adoptado (4), la mascota a Adoptada (4)
         // y las demás solicitudes pendientes (1) de esa mascota pasan a Denegada (3)
         [HttpPut("cambiarEstadoAdopcion/{idAdopcion}")]
+        [Authorize(Roles = "admin")] // solo un administrador puede concretar adopciones
         public async Task<IActionResult> cambiarEstadoAdopcion(int idAdopcion)
         {
             try
             {
-                string? emailToken = User.Identity?.Name; // verificar el usuario logeado del token
+                string? emailToken = User.Identity?.Name;
                 if (emailToken == null)
                 {
                     return Unauthorized("Usuario no autorizado");
                 }
 
-                var usuario = context.Usuarios.FirstOrDefault(x => x.Email == emailToken); // verificar el usuario
+                var usuario = context.Usuarios.FirstOrDefault(x => x.Email == emailToken);
                 if (usuario == null)
                 {
                     return NotFound("Usuario no encontrado");
@@ -141,7 +141,7 @@ namespace PetBestiAPI.Controllers
 
                 foreach (var otra in otrasPendientes)
                 {
-                    otra.IdEstado = 3; // Denegada
+                    otra.IdEstado = 3; // paso a Denegada todas las pendientes
                 }
 
                 // también deniega las solicitudes de tránsito pendientes de esa mascota
@@ -151,7 +151,7 @@ namespace PetBestiAPI.Controllers
 
                 foreach (var t in transitosPendientes)
                 {
-                    t.IdEstado = 3; // Denegada
+                    t.IdEstado = 3; // Denegada los transitos
                 }
 
                 await context.SaveChangesAsync();
@@ -163,19 +163,19 @@ namespace PetBestiAPI.Controllers
             }
         }
 
-        // Crea una nueva solicitud de adopción (Botón "Solicitar adopción")
-        [HttpPost("cargarSolicitud")]
+
+        [HttpPost("cargarSolicitud")]//nueva solicitud de adopcion
         public async Task<IActionResult> cargarSolicitud([FromBody] SolicitudAdopcion solicitud)
         {
             try
             {
-                string? emailToken = User.Identity?.Name; // verificar el usuario logeado del token
+                string? emailToken = User.Identity?.Name;
                 if (emailToken == null)
                 {
                     return Unauthorized("Usuario no autorizado");
                 }
 
-                var usuario = context.Usuarios.FirstOrDefault(x => x.Email == emailToken); // verificar el usuario
+                var usuario = context.Usuarios.FirstOrDefault(x => x.Email == emailToken);
                 if (usuario == null)
                 {
                     return NotFound("Usuario no encontrado");
@@ -231,13 +231,13 @@ namespace PetBestiAPI.Controllers
         {
             try
             {
-                string? emailToken = User.Identity?.Name; // verificar el usuario logeado del token
+                string? emailToken = User.Identity?.Name;
                 if (emailToken == null)
                 {
                     return Unauthorized("Usuario no autorizado");
                 }
 
-                var usuario = context.Usuarios.FirstOrDefault(x => x.Email == emailToken); // verificar el usuario
+                var usuario = context.Usuarios.FirstOrDefault(x => x.Email == emailToken);
                 if (usuario == null)
                 {
                     return NotFound("Usuario no encontrado");
@@ -246,7 +246,7 @@ namespace PetBestiAPI.Controllers
                 var solicitud = await context.SolicitudesAdopcion
                     .Include(x => x.Mascota)
                     .Include(x => x.Estado)
-                    .FirstOrDefaultAsync(x => x.IdAdopcion == idAdopcion); // busco la solicitud en la base
+                    .FirstOrDefaultAsync(x => x.IdAdopcion == idAdopcion);
 
                 if (solicitud == null)
                 {

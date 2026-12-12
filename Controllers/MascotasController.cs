@@ -21,9 +21,8 @@ namespace PetBestiAPI.Controllers
             configuration = _configuration;
         }
 
-        // Obtiene las mascotas publicadas por el usuario logueado (Pestaña "Mascotas")
         [HttpGet]
-        public async Task<IActionResult> getMascotas()
+        public async Task<IActionResult> getMascotas()//mascotas publicadas por el usuario logueado
         {
             try
             {
@@ -33,16 +32,19 @@ namespace PetBestiAPI.Controllers
                     return Unauthorized("Usuario no autorizado");
                 }
 
-                var usuario = context.Usuarios.FirstOrDefault(x => x.Email == emailToken); // verificar el usuario
+                var usuario = await context.Usuarios.FirstOrDefaultAsync(x => x.Email == emailToken); // verificar el usuario
                 if (usuario == null)
                 {
                     return NotFound("Usuario no encontrado");
                 }
 
-                var mascotas = await context.Mascotas
-                    .Include(x => x.Estado)
-                    .Where(x => x.IdUsuario == usuario.IdUsuario)
-                    .ToListAsync();
+                var mascotas = await ProyectarCards(
+                        context.Mascotas
+                            .AsNoTracking()
+                            .Where(x => x.IdUsuario == usuario.IdUsuario)
+                            .OrderByDescending(x => x.FechaPublicacion)
+                            .ThenByDescending(x => x.IdMascota))
+                    .ToListAsync();//recien aca se ejecuta la consulta
 
                 return Ok(mascotas);
             }
@@ -52,13 +54,12 @@ namespace PetBestiAPI.Controllers
             }
         }
 
-        // Obtiene todas las mascotas disponibles para la vista "Explorar"
         [HttpGet("explorar")]
-        public async Task<IActionResult> explorarMascotas()
+        public async Task<IActionResult> explorarMascotas()//todas las mascotas
         {
             try
             {
-                string? emailToken = User.Identity?.Name; // verificar el usuario logeado del token
+                string? emailToken = User.Identity?.Name;
                 if (emailToken == null)
                 {
                     return Unauthorized("Usuario no autorizado");
@@ -84,7 +85,7 @@ namespace PetBestiAPI.Controllers
             }
         }
 
-        // Obtiene las mascotas recién llegadas en adopción (2) o tránsito (3)
+
         [HttpGet("recienLlegados")]
         public async Task<IActionResult> recienLlegados([FromQuery] int cantidad = 3)
         {
@@ -110,7 +111,7 @@ namespace PetBestiAPI.Controllers
                 var mascotas = await ProyectarCards(
                         context.Mascotas
                             .AsNoTracking()
-                            .Where(x => x.IdEstado == 2 || x.IdEstado == 3)
+                            .Where(x => x.IdEstado == 2 || x.IdEstado == 3 || x.IdEstado == 1)
                             .OrderByDescending(x => x.FechaPublicacion)
                             .ThenByDescending(x => x.IdMascota)
                             .Take(cantidad))
@@ -158,7 +159,23 @@ namespace PetBestiAPI.Controllers
                     return BadRequest("Mascota no pertenece al usuario");
                 }
 
-                mascotaOriginal.IdEstado = mascota.IdEstado; // solo seteo el estado
+                // el publicador solo puede dar de baja (6); los demás estados los asignan el admin o las solicitudes
+                if (mascota.IdEstado != 6)
+                {
+                    return BadRequest("Solo se permite dar de baja la mascota (estado 6)");
+                }
+
+                if (mascotaOriginal.IdEstado == 4 || mascotaOriginal.IdEstado == 5)
+                {
+                    return BadRequest("La mascota ya fue adoptada o transitada");
+                }
+
+                if (mascotaOriginal.IdEstado == 6)
+                {
+                    return BadRequest("La mascota ya está dada de baja");
+                }
+
+                mascotaOriginal.IdEstado = 6; // De baja
                 await context.SaveChangesAsync();
                 return Ok("Mascota actualizada correctamente");
             }
@@ -168,7 +185,42 @@ namespace PetBestiAPI.Controllers
             }
         }
 
-        // Carga una nueva mascota con imagen en wwwroot/cargadas
+        // Aprueba una mascota ingresada solo administradores
+        [HttpPut("aprobar/{idMascota}")]
+        [Authorize(Roles = "admin")]
+        public async Task<IActionResult> aprobarMascota(int idMascota, [FromQuery] int idEstado)
+        {
+            try
+            {
+                // al aprobar el admin solo puede dejarla en 1 Disponible, 2 En adopción, 3 En tránsito, 6 De baja
+                // (4 Adoptado y 5 Transitado se asignan en las solicitudes, 6 De baja la da el publicador tambien, 7 Ingresado es el inicial)
+                var estadosPermitidos = new[] { 1, 2, 3, 6 };
+                if (!estadosPermitidos.Contains(idEstado))
+                {
+                    return BadRequest("Estado de destino no válido. Use 1 (Disponible), 2 (En adopción), 3 (En tránsito) o 6 (De baja)");
+                }
+
+                var mascota = await context.Mascotas.FindAsync(idMascota);
+                if (mascota == null)
+                {
+                    return NotFound("Mascota no encontrada");
+                }
+
+                if (mascota.IdEstado != 7)
+                {
+                    return BadRequest("La mascota no está pendiente de aprobación");
+                }
+
+                mascota.IdEstado = idEstado;
+                await context.SaveChangesAsync();
+                return Ok("Mascota aprobada correctamente");
+            }
+            catch (Exception ex)
+            {
+                return BadRequest(ex.Message);
+            }
+        }
+
         [HttpPost("cargarMascota")]
         public async Task<IActionResult> cargarMascota([FromForm] CargarMascotaRequest request)
         {
@@ -233,19 +285,19 @@ namespace PetBestiAPI.Controllers
             }
         }
 
-        // Busca una mascota por su ID (Vista Detalle de Mascota)
+
         [HttpGet("buscarPorId/{idMascota}")]
         public async Task<IActionResult> buscarPorId(int idMascota)
         {
             try
             {
-                string? emailToken = User.Identity?.Name; // verificar el usuario logeado del token
+                string? emailToken = User.Identity?.Name;
                 if (emailToken == null)
                 {
                     return Unauthorized("Usuario no autorizado");
                 }
 
-                var usuario = context.Usuarios.FirstOrDefault(x => x.Email == emailToken); // verificar el usuario
+                var usuario = context.Usuarios.FirstOrDefault(x => x.Email == emailToken);
                 if (usuario == null)
                 {
                     return NotFound("Usuario no encontrado");
@@ -254,7 +306,7 @@ namespace PetBestiAPI.Controllers
                 var mascota = await context.Mascotas
                     .Include(x => x.Estado)
                     .Include(x => x.Usuario)
-                    .FirstOrDefaultAsync(x => x.IdMascota == idMascota); // busco la mascota en la base
+                    .FirstOrDefaultAsync(x => x.IdMascota == idMascota);
 
                 if (mascota == null)
                 {
